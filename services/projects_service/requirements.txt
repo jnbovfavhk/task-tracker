@@ -1,0 +1,6 @@
+fastapi>=0.115
+uvicorn[standard]>=0.34
+pydantic[email]>=2.11
+sqlalchemy>=2.0.0
+psycopg[binary]>=3.1.0
+redis>=5.0.0

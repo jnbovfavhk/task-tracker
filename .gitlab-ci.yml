@@ -1,0 +1,43 @@
+stages:
+  - test
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+cache:
+  paths:
+    - .cache/pip
+
+test:tasks_service:
+  stage: test
+  image: python:3.12-slim
+  services:
+    - postgres:16-alpine
+    - redis:7-alpine
+  variables:
+    POSTGRES_DB: tasks_db
+    POSTGRES_USER: tasktracker
+    POSTGRES_PASSWORD: secret123
+    DATABASE_URL: "postgresql://tasktracker:secret123@postgres:5432/tasks_db"
+    REDIS_URL: "redis://redis:6379/2"
+  before_script:
+    - pip install -r services/tasks_service/requirements.txt
+  script:
+    - cd services/tasks_service
+    - pytest tests/ -v
+
+test:identity_service:
+  stage: test
+  image: python:3.12-slim
+  services:
+    - postgres:16-alpine
+  variables:
+    POSTGRES_DB: identity_db
+    POSTGRES_USER: tasktracker
+    POSTGRES_PASSWORD: secret123
+    DATABASE_URL: "postgresql://tasktracker:secret123@postgres:5432/identity_db"
+  before_script:
+    - pip install -r services/identity_service/requirements.txt
+  script:
+    - cd services/identity_service
+    - pytest tests/ -v

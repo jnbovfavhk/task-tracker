@@ -1,0 +1,148 @@
+services:
+  # PostgreSQL 5 отдельных баз данных
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres_db
+    environment:
+      POSTGRES_USER: tasktracker
+      POSTGRES_PASSWORD: secret123
+      POSTGRES_DB: task_tracker_db  # база по умолчанию
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db:/docker-entrypoint-initdb.d  # скрипты создания БД
+    restart: unless-stopped
+    networks:
+      - task_tracker_network
+
+  # Redis - один на все сервисы
+  redis:
+    image: redis:7-alpine
+    container_name: redis_cache
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    networks:
+      - task_tracker_network
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672" # Порт для подключения приложений
+      - "15672:15672" # Порт для веб-интерфейса (логин: guest, пароль: guest)
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "check_port_connectivity" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - task_tracker_network
+
+  # Микросервис 1: Identity
+  identity_service:
+    build: ./services/identity_service
+    container_name: identity_service
+    ports:
+      - "8001:8000"
+      - "50051:50051"
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql://tasktracker:secret123@postgres:5432/identity_db
+      - REDIS_URL=redis://redis:6379/0
+      - REDIS_CACHE_TTL=300
+      - SECRET_KEY=secret-key
+    networks:
+      - task_tracker_network
+    depends_on:
+      - postgres
+      - redis
+
+  # Микросервис 2: Projects
+  projects_service:
+    build: ./services/projects_service
+    container_name: projects_service
+    ports:
+      - "8002:8000"
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql://tasktracker:secret123@postgres:5432/projects_db
+      - REDIS_URL=redis://redis:6379/1
+      - REDIS_CACHE_TTL=300
+    networks:
+      - task_tracker_network
+    depends_on:
+      - postgres
+      - redis
+
+  # Микросервис 3: Tasks (Core Domain)
+  tasks_service:
+    build: ./services/tasks_service
+    container_name: tasks_service
+    ports:
+      - "8003:8000"
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql+psycopg://tasktracker:secret123@postgres:5432/tasks_db
+      - REDIS_URL=redis://redis:6379/2
+      - REDIS_CACHE_TTL=300
+      - NOTIFICATIONS_SERVICE_URL=http://notifications_service:8000
+      - SECRET_KEY=secret-key
+    networks:
+      - task_tracker_network
+    depends_on:
+      postgres:
+        condition: service_started
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+
+  # Микросервис 4: Collaboration
+  collaboration_service:
+    build: ./services/collaboration_service
+    container_name: collaboration_service
+    ports:
+      - "8004:8000"
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql://tasktracker:secret123@postgres:5432/collaboration_db
+      - REDIS_URL=redis://redis:6379/3
+      - REDIS_CACHE_TTL=300
+    networks:
+      - task_tracker_network
+    depends_on:
+      - postgres
+      - redis
+
+  # Микросервис 5: Notifications
+  notifications_service:
+    build: ./services/notifications_service
+    container_name: notifications_service
+    ports:
+      - "8005:8000"
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql+psycopg://tasktracker:secret123@postgres:5432/notifications_db
+      - REDIS_URL=redis://redis:6379/4
+      - REDIS_CACHE_TTL=300
+    networks:
+      - task_tracker_network
+    depends_on:
+      postgres:
+        condition: service_started
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+
+networks:
+  task_tracker_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
