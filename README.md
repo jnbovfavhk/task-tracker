@@ -80,3 +80,14 @@ RabbitMQ Management: `http://localhost:15672` (guest/guest).
     cd ../identity_service && pytest tests/ -v
 
 Итого: 15 passed, 0 warnings.
+
+## Деплой
+
+Приложение развёрнуто на удалённом сервере и доступно напрямую по IP:
+
+- **Identity**: http://136.234.238.30:8001/docs
+- **Projects**: http://136.234.238.30:8002/docs
+- **Tasks**: http://136.234.238.30:8003/docs
+- **Collaboration**: http://136.234.238.30:8004/docs
+- **Notifications**: http://136.234.238.30:8005/docs
+- **RabbitMQ Management**: http://136.234.238.30:15672 (guest/guest)
