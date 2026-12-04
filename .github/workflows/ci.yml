@@ -46,7 +46,7 @@ jobs:
 
     - name: Run tests
       env:
-        DATABASE_URL: postgresql://tasktracker:secret123@localhost:5432/tasks_db
+        DATABASE_URL: postgresql+psycopg://tasktracker:secret123@localhost:5432/tasks_db
         REDIS_URL: redis://localhost:6379/2
       run: |
         cd services/tasks_service
@@ -86,7 +86,7 @@ jobs:
 
     - name: Run tests
       env:
-        DATABASE_URL: postgresql://tasktracker:secret123@localhost:5432/identity_db
+        DATABASE_URL: postgresql+psycopg://tasktracker:secret123@localhost:5432/identity_db
       run: |
         cd services/identity_service
         pytest tests/ -v
