@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 
 
 class OutboxRepository:
-    """Репозиторий для работы с таблицей outbox."""
+    """Репозиторий для работы с outbox."""
 
     def __init__(self, db: Session):
         self._db = db
